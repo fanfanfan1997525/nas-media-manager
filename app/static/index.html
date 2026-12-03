@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NAS Media Manager · 本地媒体库与字幕管家</title>
+  <style>
+    :root {
+      --bg: #0c0f16;
+      --panel: #151a24;
+      --panel-2: #1c2331;
+      --border: #283246;
+      --text: #e8eef8;
+      --muted: #8b9bb4;
+      --primary: #4f8cff;
+      --primary-hover: #3b78f0;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --pink: #ec4899;
+      --purple: #a855f7;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(12, 15, 22, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 22px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand-group { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; }
+    .brand-badge {
+      background: linear-gradient(135deg, #4f8cff, #7c3aed);
+      color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    }
+    .mode-switch {
+      display: inline-flex; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 3px; gap: 3px;
+    }
+    .mode-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 6px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--primary); color: #fff; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--primary); color: #fff; }
+    button:disabled { opacity: 0.48; cursor: not-allowed; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.success { background: rgba(34, 197, 94, 0.16); border-color: rgba(34, 197, 94, 0.45); color: #4ade80; }
+    button.warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }
+    button.danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.45); color: #f87171; }
+    button.pink { background: rgba(236, 72, 153, 0.16); border-color: rgba(236, 72, 153, 0.45); color: #f472b6; }
+    button.sm { padding: 5px 10px; font-size: 12px; border-radius: 6px; }
+
+    main { max-width: 1580px; margin: 0 auto; padding: 18px 22px 48px; }
+
+    .job-banner {
+      display: none; background: rgba(79, 140, 255, 0.12); border: 1px solid rgba(79, 140, 255, 0.4);
+      border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px;
+      align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .job-banner.active { display: flex; }
+    .progress-bar-wrap { flex: 1; min-width: 220px; background: var(--bg); height: 8px; border-radius: 999px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #4f8cff, #22c55e); width: 0%; transition: width 0.25s ease; }
+
+    /* Cinema Filter Bar */
+    .cinema-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 14px; margin-bottom: 18px;
+    }
+    .cinema-bar-left, .cinema-bar-right { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .ctl-input, .ctl-select {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 7px 11px; border-radius: 8px; font-size: 13px;
+    }
+    .ctl-input { width: 240px; max-width: 100%; }
+    .ctl-select { max-width: 170px; cursor: pointer; }
+    .ctl-input:focus, .ctl-select:focus { outline: none; border-color: var(--primary); }
+    .chip-toggle {
+      padding: 6px 12px; border-radius: 8px; font-size: 12.5px; cursor: pointer;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); user-select: none;
+    }
+    .chip-toggle.active { background: rgba(79, 140, 255, 0.2); border-color: var(--primary); color: #fff; }
+    .chip-toggle.fav.active { background: rgba(236, 72, 153, 0.22); border-color: var(--pink); color: #f9a8d4; }
+
+    /* Poster Wall Grid */
+    .poster-wall {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 600px) {
+      .poster-wall { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 12px; }
+    }
+    .poster-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+      overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .poster-card:hover {
+      transform: translateY(-4px); border-color: var(--primary);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .poster-thumb {
+      position: relative; width: 100%; aspect-ratio: 2 / 3; background: var(--panel-2);
+      overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--muted);
+    }
+    .poster-thumb img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      transition: transform 0.25s ease;
+    }
+    .poster-card:hover .poster-thumb img { transform: scale(1.04); }
+    .poster-badges {
+      position: absolute; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none;
+    }
+    .p-badge {
+      font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
+      backdrop-filter: blur(6px); color: #fff;
+    }
+    .p-badge.sub { background: rgba(34, 197, 94, 0.85); }
+    .p-badge.unc { background: rgba(168, 85, 247, 0.85); }
+    .p-badge.code { background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255,255,255,0.18); }
+    .fav-corner {
+      position: absolute; top: 7px; right: 7px; width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(12, 15, 22, 0.65); border: 1px solid rgba(255,255,255,0.18);
+      display: flex; align-items: center; justify-content: center; font-size: 13px;
+      color: #cbd5e1; cursor: pointer; z-index: 3; padding: 0;
+    }
+    .fav-corner.active { background: rgba(236, 72, 153, 0.9); color: #fff; border-color: transparent; }
+    .play-overlay {
+      position: absolute; inset: 0; background: linear-gradient(to top, rgba(10,13,20,0.88) 0%, transparent 45%);
+      opacity: 0; transition: opacity 0.18s ease; display: flex; align-items: center; justify-content: center;
+    }
+    .poster-card:hover .play-overlay { opacity: 1; }
+    .play-circle {
+      width: 48px; height: 48px; border-radius: 50%; background: rgba(79, 140, 255, 0.92);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; padding-left: 3px; box-shadow: 0 6px 20px rgba(79, 140, 255, 0.5);
+    }
+    .resume-bar {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: rgba(255,255,255,0.2);
+    }
+    .resume-bar > span { display: block; height: 100%; background: var(--primary); }
+    .poster-caption { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 3px; }
+    .poster-title {
+      font-size: 13px; font-weight: 600; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .poster-sub {
+      font-size: 11.5px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* Manage Mode Styles */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 13px 15px;
+    }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-value { font-size: 22px; font-weight: 700; margin-top: 3px; }
+    .stat-value.ok { color: var(--success); }
+    .stat-value.warn { color: var(--warn); }
+    .stat-value.primary { color: var(--primary); }
+
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 13px; background: var(--panel);
+      border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .select-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 10px 14px; margin-bottom: 16px;
+    }
+    .select-bar .left, .select-bar .right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .sel-count { font-size: 13px; color: var(--muted); }
+    .sel-count strong { color: var(--primary); }
+
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 15px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; display: flex; flex-direction: column;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+    }
+    .card:hover { border-color: #3d4d6b; transform: translateY(-2px); }
+    .card.selected { border-color: var(--primary); box-shadow: 0 0 0 1px rgba(79, 140, 255, 0.55); }
+    .card-check {
+      position: absolute; top: 10px; right: 10px; z-index: 5;
+      width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer;
+    }
+    .card-top { display: flex; gap: 12px; padding: 12px; }
+    .poster-box {
+      width: 90px; height: 130px; flex-shrink: 0; border-radius: 8px; overflow: hidden;
+      background: var(--panel-2); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px;
+      cursor: pointer;
+    }
+    .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding-right: 22px; }
+    .code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .code-tag {
+      font-weight: 700; font-size: 13.5px; color: #fff; background: #26334d;
+      padding: 2px 8px; border-radius: 6px;
+    }
+    .mini-badge { font-size: 11px; padding: 1px 6px; border-radius: 5px; font-weight: 600; }
+    .mini-badge.u { background: rgba(168, 85, 247, 0.2); color: #c084fc; }
+    .mini-badge.c { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .card-title {
+      font-size: 13px; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+    }
+    .card-subtext { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
+    .st-pill { font-size: 11px; padding: 2px 7px; border-radius: 5px; background: rgba(139, 155, 180, 0.14); color: var(--muted); }
+    .st-pill.ok { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .st-pill.miss { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
+    .card-err {
+      font-size: 11.5px; color: #fca5a5; background: rgba(239, 68, 68, 0.12);
+      padding: 6px 12px; border-top: 1px solid rgba(239, 68, 68, 0.2); word-break: break-all;
+    }
+    .card-actions {
+      display: flex; gap: 6px; padding: 9px 12px; background: var(--panel-2);
+      border-top: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .card-actions button { flex: 1; min-width: 62px; text-align: center; }
+
+    .empty-state {
+      text-align: center; padding: 64px 20px; color: var(--muted);
+      background: var(--panel); border: 1px dashed var(--border); border-radius: var(--radius);
+    }
+
+    /* Logs */
+    .logs-panel {
+      margin-top: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    }
+    .logs-header {
+      padding: 11px 16px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .logs-body {
+      max-height: 250px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px; padding: 10px 14px;
+    }
+    .log-line { padding: 3px 0; border-bottom: 1px solid rgba(42, 51, 69, 0.35); display: flex; gap: 8px; }
+    .log-time { color: var(--muted); flex-shrink: 0; }
+    .log-lvl { font-weight: 700; width: 46px; flex-shrink: 0; }
+    .log-lvl.INFO { color: #60a5fa; }
+    .log-lvl.WARN { color: #fbbf24; }
+    .log-lvl.ERROR { color: #f87171; }
+    .log-cat { color: #c084fc; width: 72px; flex-shrink: 0; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 780px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal.cinema-modal { max-width: 1040px; }
+    .modal-head {
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
+    .modal-foot {
+      padding: 12px 20px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 10px; background: var(--panel-2);
+    }
+
+    /* Cinema Detail Hero + Player */
+    .detail-hero {
+      position: relative; overflow: hidden; border-radius: 12px;
+      background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 16px;
+    }
+    .detail-backdrop {
+      position: absolute; inset: 0; background-size: cover; background-position: center;
+      filter: blur(18px) brightness(0.32); transform: scale(1.1);
+    }
+    .detail-hero-inner {
+      position: relative; z-index: 2; padding: 20px;
+      display: flex; gap: 20px; align-items: flex-start;
+    }
+    @media (max-width: 700px) { .detail-hero-inner { flex-direction: column; align-items: center; } }
+    .detail-poster {
+      width: 180px; aspect-ratio: 2/3; border-radius: 10px; overflow: hidden; flex-shrink: 0;
+      background: #0d111a; border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; color: var(--muted);
+    }
+    .detail-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .detail-info { flex: 1; min-width: 0; }
+    .detail-title { font-size: 19px; font-weight: 700; line-height: 1.35; margin-bottom: 10px; }
+    .detail-meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 12.5px; color: #cbd5e1; }
+    .detail-meta-chip {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255,255,255,0.14);
+      padding: 3px 9px; border-radius: 6px;
+    }
+    .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+    .detail-plot { font-size: 13px; color: #cbd5e1; white-space: pre-line; margin-top: 10px; opacity: 0.92; }
+
+    .player-wrap {
+      display: none; margin-bottom: 16px; background: #000; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .player-wrap.open { display: block; }
+    .player-wrap video { width: 100%; max-height: 62vh; display: block; background: #000; }
+    video::cue {
+      background: rgba(0, 0, 0, 0.68);
+      color: #ffffff;
+      font-size: 1.05em;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.95);
+    }
+    .player-bar {
+      padding: 10px 14px; background: var(--panel-2); border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--muted);
+    }
+    .ext-players {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 16px;
+    }
+    .ext-players-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .ext-players-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ext-link {
+      display: inline-flex; align-items: center; gap: 5px; text-decoration: none;
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 6px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 500;
+    }
+    .ext-link:hover { border-color: var(--primary); color: #fff; }
+
+    .actors-strip { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 14px; }
+    .actor-chip {
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px;
+      padding: 4px 12px 4px 5px; font-size: 12.5px; color: var(--text);
+    }
+    .actor-chip:hover { border-color: var(--primary); }
+    .actor-avatar {
+      width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: #26334d;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 12px; color: var(--muted);
+    }
+    .genre-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .genre-chip {
+      background: rgba(79, 140, 255, 0.13); border: 1px solid rgba(79, 140, 255, 0.3);
+      color: #93c5fd; padding: 3px 9px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    }
+    .genre-chip:hover { background: var(--primary); color: #fff; }
+
+    /* Form & Tabs */
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
+    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); }
+    .tab-btn.active { background: var(--panel-2); border-color: var(--primary); color: #fff; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+    .field input[type="text"], .field input[type="password"], .field input[type="number"], .field select, .field textarea {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 8px 11px; border-radius: 8px; font-size: 13px; width: 100%;
+    }
+    .field textarea { min-height: 76px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; cursor: pointer; }
+    .hint { font-size: 11.5px; color: var(--muted); }
+    .sub-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .sub-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .sub-info { min-width: 0; flex: 1; }
+    .sub-title { font-size: 13px; font-weight: 600; word-break: break-all; }
+    .sub-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .conn-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+    .conn-ok { color: var(--success); font-weight: 700; }
+    .conn-fail { color: var(--danger); font-weight: 700; }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 250;
+      background: #1f2937; color: #fff; border: 1px solid var(--border);
+      padding: 12px 18px; border-radius: 10px; font-size: 13px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45); display: none; max-width: 420px;
+    }
+    .toast.show { display: block; }
+    .hidden { display: none !important; }
+
+    /* Dedup View */
+    .mode-badge {
+      display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 999px;
+      background: rgba(245, 158, 11, 0.25); color: #fbbf24; font-size: 11px; font-weight: 700;
+    }
+    .mode-btn.active .mode-badge { background: rgba(255,255,255,0.25); color: #fff; }
+    .dedup-summary {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px; margin-bottom: 16px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .dedup-group {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      margin-bottom: 14px; overflow: hidden;
+    }
+    .dedup-group-head {
+      padding: 11px 16px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .dedup-row {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      padding: 12px 16px; border-bottom: 1px solid rgba(40, 50, 70, 0.55);
+    }
+    .dedup-row:last-child { border-bottom: none; }
+    .dedup-row.is-keep { background: rgba(34, 197, 94, 0.08); }
+    .dedup-thumb {
+      width: 48px; height: 70px; border-radius: 6px; overflow: hidden; flex-shrink: 0;
+      background: var(--panel-2); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted);
+    }
+    .dedup-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .dedup-info { flex: 1; min-width: 240px; }
+    .dedup-title { font-size: 13.5px; font-weight: 600; word-break: break-all; }
+    .dedup-path { font-size: 11.5px; color: var(--muted); word-break: break-all; margin-top: 2px; }
+    .dedup-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+    .seed-pill { font-size: 11px; padding: 2px 8px; border-radius: 5px; font-weight: 600; }
+    .seed-pill.safe { background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+    .seed-pill.warn { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .seed-pill.pack { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    .dedup-keep-tag {
+      font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 7px;
+      background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .section-divider {
+      border-top: 1px solid var(--border); margin: 14px 0 12px; padding-top: 12px;
+      font-size: 13px; font-weight: 600; color: var(--text);
+    }
+    .login-overlay {
+      position: fixed; inset: 0; z-index: 300; background: rgba(10, 13, 20, 0.96);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-overlay.open { display: flex; }
+    .login-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 28px 24px; width: 100%; max-width: 360px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand-group">
+      <div class="brand">
+        <span>NAS Media Manager</span>
+        <span class="brand-badge" id="appVersion">v1.1.0</span>
+      </div>
+      <div class="mode-switch">
+        <button class="mode-btn active" id="modeCinemaBtn" onclick="switchViewMode('cinema')">🎬 影院海报墙</button>
+        <button class="mode-btn" id="modeManageBtn" onclick="switchViewMode('manage')">🛠️ 刮削管理</button>
+        <button class="mode-btn" id="modeDedupBtn" onclick="switchViewMode('dedup')">♻️ 重复清理<span class="mode-badge hidden" id="dupBadgeCount">0</span></button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button onclick="scanMedia()">扫描目录</button>
+      <button class="primary" onclick="startBatch('missing_scrape', false)">刮削缺失</button>
+      <button class="warn" onclick="forceRescrapeAll()">全部重刮</button>
+      <button class="success" onclick="startBatch('missing_subtitle', false)">补全中字</button>
+      <button onclick="openConnectivityModal()">连通测试</button>
+      <button onclick="openConfigModal()">设置与认证</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="job-banner" id="jobBanner">
+      <div>
+        <strong id="jobTitle">正在执行批量任务...</strong>
+        <div class="hint" id="jobDetail">准备中</div>
+      </div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="jobFill"></div></div>
+      <button class="danger sm" onclick="cancelBatch()">停止任务</button>
+    </div>
+
+    <!-- VIEW 1: ULTRA-FAST CINEMA POSTER WALL -->
+    <section id="cinemaView">
+      <div class="cinema-bar">
+        <div class="cinema-bar-left">
+          <input class="ctl-input" id="cinemaSearch" type="text" placeholder="搜编号、片名、演职员、标签..." oninput="debounceLoad()" />
+          <select class="ctl-select" id="facetActor" onchange="loadVideos()">
+            <option value="">全部演职员</option>
+          </select>
+          <select class="ctl-select" id="facetStudio" onchange="loadVideos()">
+            <option value="">全部制作方</option>
+          </select>
+          <select class="ctl-select" id="facetGenre" onchange="loadVideos()">
+            <option value="">全部标签</option>
+          </select>
+          <select class="ctl-select" id="cinemaSort" onchange="loadVideos()">
+            <option value="updated">排序: 最新入库</option>
+            <option value="release_date">排序: 发行日期</option>
+            <option value="recent_played">排序: 最近观看</option>
+            <option value="code">排序: 编号 A-Z</option>
+            <option value="size">排序: 文件大小</option>
+          </select>
+        </div>
+        <div class="cinema-bar-right">
+          <span class="chip-toggle fav" id="chipFav" onclick="toggleCinemaFav()">❤️ 仅收藏</span>
+          <span class="chip-toggle" id="chipSubOnly" onclick="toggleCinemaSubOnly()">💬 仅有中字</span>
+          <button class="sm" onclick="resetCinemaFilters()">重置</button>
+          <span class="hint" id="cinemaCountLabel">共 0 部</span>
+        </div>
+      </div>
+      <div class="poster-wall" id="posterWall"></div>
+    </section>
+
+    <!-- VIEW 2: SCRAPER & SUBTITLE MANAGER -->
+    <section id="manageView" class="hidden">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">视频总数</div><div class="stat-value" id="stTotal">0</div></div>
+        <div class="stat-card"><div class="stat-label">已刮削 (NFO+海报)</div><div class="stat-value primary" id="stScraped">0</div></div>
+        <div class="stat-card"><div class="stat-label">待刮削</div><div class="stat-value warn" id="stMissingScrape">0</div></div>
+        <div class="stat-card"><div class="stat-label">已有中文字幕</div><div class="stat-value ok" id="stWithSub">0</div></div>
+        <div class="stat-card"><div class="stat-label">缺失字幕</div><div class="stat-value warn" id="stMissingSub">0</div></div>
+        <div class="stat-card"><div class="stat-label">完整入库</div><div class="stat-value ok" id="stComplete">0</div></div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="pills" id="filterPills">
+          <span class="pill active" data-filter="all" onclick="setFilter('all')">全部</span>
+          <span class="pill" data-filter="missing_scrape" onclick="setFilter('missing_scrape')">缺刮削</span>
+          <span class="pill" data-filter="missing_subtitle" onclick="setFilter('missing_subtitle')">缺字幕</span>
+          <span class="pill" data-filter="complete" onclick="setFilter('complete')">已完成</span>
+          <span class="pill" data-filter="failed" onclick="setFilter('failed')">失败 / 未识别</span>
+        </div>
+        <input class="ctl-input" id="manageSearch" type="text" placeholder="搜索编号、标题、演职员、制作方..." oninput="debounceLoad()" />
+      </div>
+
+      <div class="select-bar">
+        <div class="left">
+          <button class="sm" onclick="selectAllVisible()">全选当前</button>
+          <button class="sm" onclick="invertSelection()">反选</button>
+          <button class="sm" onclick="clearSelection()">取消全选</button>
+          <span class="sel-count">已选 <strong id="selCount">0</strong> 项</span>
+        </div>
+        <div class="right">
+          <button class="sm warn" id="btnRescrapeSel" onclick="runSelectedBatch('selected_scrape', true)" disabled>一键重刮已选（强制覆盖）</button>
+          <button class="sm primary" id="btnScrapeSel" onclick="runSelectedBatch('selected_scrape', false)" disabled>刮削已选</button>
+          <button class="sm success" id="btnSubSel" onclick="runSelectedBatch('selected_subtitle', true)" disabled>重下已选中字</button>
+        </div>
+      </div>
+
+      <div class="cards-grid" id="cardsGrid"></div>
+
+      <div class="logs-panel">
+        <div class="logs-header">
+          <strong>运行日志</strong>
+          <div style="display:flex;gap:8px;">
+            <button class="sm" onclick="loadLogs()">刷新</button>
+            <button class="sm" onclick="clearLogs()">清空</button>
+          </div>
+        </div>
+        <div class="logs-body" id="logsBody"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: DUPLICATE DETECTION & SEED-SAFE CLEANUP -->
+    <section id="dedupView" class="hidden">
+      <div class="dedup-summary">
+        <div>
+          <strong id="dedupSummaryTitle">正在检测重复影片...</strong>
+          <div class="hint" id="dedupSummarySub" style="margin-top:4px;">按同编号与同分盘自动分组，多集 (CD1/CD2) 不会误判为重复。</div>
+          <div class="hint" id="dedupDownloaderStatus" style="margin-top:4px;"></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <label class="check-row" style="margin:0;font-size:12px;" title="关闭后可移动非硬链接且未连下载器的独立文件">
+            <input type="checkbox" id="dedupForceUnsafe" /> 允许直接移动未连下载器的独立文件
+          </label>
+          <button onclick="loadDuplicates()">重新检测</button>
+          <button onclick="openConfigModal('tabDedup')">配置 qB / Transmission</button>
+          <button class="warn" id="btnResolveAllDup" onclick="resolveAllDuplicates()" disabled>一键移走全部冗余到「重复」</button>
+        </div>
+      </div>
+      <div id="dedupGroupsContainer"></div>
+    </section>
+  </main>
+
+  <!-- Cinema Detail & Player Modal -->
+  <div class="modal-backdrop" id="detailModal" onclick="if(event.target===this) closeDetailModal()">
+    <div class="modal cinema-modal">
+      <div class="modal-head">
+        <h3 id="detailModalTitle">影片详情</h3>
+        <button class="sm" onclick="closeDetailModal()">关闭 (ESC)</button>
+      </div>
+      <div class="modal-body" id="detailModalBody">
+        <div class="hint" style="padding:32px;text-align:center;">加载中...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Subtitle Picker Modal -->
+  <div class="modal-backdrop" id="subModal" onclick="if(event.target===this) closeModal('subModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="subModalTitle">中文字幕搜索与选择</h3>
+        <button class="sm" onclick="closeModal('subModal')">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input id="subSearchCode" type="text" class="ctl-input" style="flex:1;" placeholder="输入番号检索..." />
+          <button class="primary" onclick="searchSubtitlesNow()">搜索各字幕站</button>
+          <button class="success" onclick="autoDownloadSubFromModal()">自动优选下载</button>
+        </div>
+        <div style="margin-top:12px;padding:10px 12px;background:var(--panel-2);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <span class="hint">或手动上传本地字幕（支持 .srt / .ass / .zip，自动转 UTF-8）：</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="file" id="subUploadInput" accept=".srt,.ass,.ssa,.vtt,.zip" style="font-size:12px;color:var(--muted);" />
+            <button class="sm" onclick="uploadSubtitleNow()">上传保存</button>
+          </div>
+        </div>
+        <div class="sub-list" id="subCandidatesList">
+          <div class="hint" style="padding:18px;text-align:center;">正在搜索候选字幕...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Config & Auth Modal -->
+  <div class="modal-backdrop" id="configModal" onclick="if(event.target===this) closeModal('configModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>系统设置与站点认证</h3>
+        <button class="sm" onclick="closeModal('configModal')">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="tabProxy" onclick="switchTab('tabProxy', this)">网络与安全</button>
+          <button class="tab-btn" data-tab="tabMeta" onclick="switchTab('tabMeta', this)">自定义元数据源</button>
+          <button class="tab-btn" data-tab="tabSubtitle" onclick="switchTab('tabSubtitle', this)">字幕源与认证</button>
+          <button class="tab-btn" data-tab="tabScraper" onclick="switchTab('tabScraper', this)">NFO 与定时扫描</button>
+          <button class="tab-btn" data-tab="tabDedup" onclick="switchTab('tabDedup', this)">去重与 qB/TR 对接</button>
+        </div>
+
+        <div class="tab-pane active" id="tabProxy">
+          <label class="check-row"><input type="checkbox" id="cfgProxyEnabled" /> 启用外网 HTTP/HTTPS 代理</label>
+          <div class="form-grid" style="margin-top:10px;">
+            <div class="field"><label>HTTP 代理地址</label><input type="text" id="cfgHttpProxy" placeholder="http://127.0.0.1:7890" /></div>
+            <div class="field"><label>HTTPS 代理地址</label><input type="text" id="cfgHttpsProxy" placeholder="http://127.0.0.1:7890" /></div>
+            <div class="field full">
+              <label>Web 访问密码（可选，留空表示局域网免密访问；公网反代时建议设置）</label>
+              <input type="password" id="cfgWebPassword" placeholder="留空不启用登录验证" />
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="tabMeta">
+          <div class="conn-card" style="margin-bottom:12px;">
+            <div style="font-size:12.5px;"><strong>自定义元数据源说明：</strong></div>
+            <div class="hint" style="margin-top:4px;">本程序不内置任何第三方元数据源域名。如需启用在线刮削，请在下方填入您自行准备的、兼容标准 <code>/{ID}</code> 详情页与 <code>/search/{ID}</code> 检索页结构的站点地址（含 <code>https://</code>）；如需 Cookie 鉴权可一并填写。</div>
+          </div>
+          <div class="form-grid">
+            <div class="field"><label>元数据源主站地址</label><input type="text" id="cfgMetaUrl" placeholder="https://example.com" /></div>
+            <div class="field"><label>请求间隔（秒）</label><input type="number" step="0.5" min="0" id="cfgMetaDelay" /></div>
+            <div class="field full"><label>备用镜像域名（可选，逗号分隔）</label><input type="text" id="cfgMetaMirrors" placeholder="https://mirror1.example.com, https://mirror2.example.com" /></div>
+            <div class="field full"><label>站点 Cookie（可选，若目标站点要求鉴权或人机验证请填入）</label><textarea id="cfgMetaCookie" placeholder="key1=value1; key2=value2"></textarea></div>
+            <div class="field full"><label>User-Agent</label><input type="text" id="cfgMetaUA" /></div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="cfgDownloadAvatars" /> 下载演职员头像到 .actors/ 目录</label>
+          <label class="check-row"><input type="checkbox" id="cfgDownloadExtraFanart" /> 下载预览剧照到 extrafanart/ 目录</label>
+        </div>
+
+        <div class="tab-pane" id="tabSubtitle">
+          <label class="check-row"><input type="checkbox" id="cfgSubEnabled" /> 启用自动中文字幕下载</label>
+          <div class="form-grid" style="margin-top:10px;">
+            <div class="field"><label>字幕站点优先级（逗号分隔）</label><input type="text" id="cfgSubProviders" /></div>
+            <div class="field"><label>字幕文件后缀</label><input type="text" id="cfgSubSuffix" /></div>
+            <div class="field full"><label>SubtitleCat 地址（免登录主力站）</label><input type="text" id="cfgSubcatUrl" /></div>
+            <div class="field"><label>OpenSubtitles API Key（可选）</label><input type="text" id="cfgOsApiKey" /></div>
+            <div class="field"><label>OpenSubtitles 用户名（可选）</label><input type="text" id="cfgOsUser" /></div>
+            <div class="field"><label>OpenSubtitles 密码</label><input type="password" id="cfgOsPass" /></div>
+            <div class="field"><label>Assrt 伪射手 Token（可选）</label><input type="text" id="cfgAssrtToken" /></div>
+            <div class="field full"><label>SubHD Cookie（可选）</label><textarea id="cfgSubhdCookie" style="min-height:54px;"></textarea></div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="cfgSubConvertT2S" /> 自动将繁体中文字幕转为简体中文</label>
+          <label class="check-row"><input type="checkbox" id="cfgSubSkipExists" /> 已有本地字幕时默认跳过</label>
+          <label class="check-row"><input type="checkbox" id="cfgSubcatTranslate" /> SubtitleCat 无原生中文时允许下载其翻译中文字幕</label>
+        </div>
+
+        <div class="tab-pane" id="tabScraper">
+          <div class="form-grid">
+            <div class="field full"><label>容器内媒体扫描路径（逗号分隔）</label><input type="text" id="cfgMediaDirs" /></div>
+            <div class="field"><label>最小视频体积过滤 (MB)</label><input type="number" min="0" id="cfgMinSizeMb" /></div>
+            <div class="field"><label>定时扫描间隔（分钟）</label><input type="number" min="5" id="cfgScanInterval" /></div>
+            <div class="field"><label>标题模板</label><input type="text" id="cfgTitleFormat" /></div>
+            <div class="field">
+              <label>海报裁剪模式</label>
+              <select id="cfgPosterCropMode">
+                <option value="right">右侧裁剪（横版封套右半边）</option>
+                <option value="center">居中 2:3 裁剪</option>
+                <option value="none">不裁剪</option>
+              </select>
+            </div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="cfgWriteVideoNfo" /> 生成 &lt;视频名&gt;.nfo</label>
+          <label class="check-row"><input type="checkbox" id="cfgWriteMovieNfo" /> 独立目录同时生成 movie.nfo</label>
+          <label class="check-row"><input type="checkbox" id="cfgAutoScan" /> 启用后台定时目录扫描</label>
+          <label class="check-row"><input type="checkbox" id="cfgAutoScrape" /> 定时扫描发现新视频时自动触发元数据刮削 + 字幕下载</label>
+        </div>
+
+        <div class="tab-pane" id="tabDedup">
+          <div class="form-grid">
+            <div class="field">
+              <label>重复文件归档目录（默认 /media/重复）</label>
+              <input type="text" id="cfgDupDir" placeholder="/media/重复" />
+            </div>
+            <div class="field">
+              <label>扫描排除目录名（逗号分隔，避免重复目录被再次扫入）</label>
+              <input type="text" id="cfgIgnoreDirs" placeholder="重复, duplicates" />
+            </div>
+            <div class="field full">
+              <label>本容器媒体根目录映射基准（默认 /media，用于和 qB/TR 路径互转）</label>
+              <input type="text" id="cfgLocalMediaPrefix" placeholder="/media" />
+            </div>
+          </div>
+          <label class="check-row"><input type="checkbox" id="cfgPreferExtended" /> 去重保留优先级：优先保留 U版/扩展版 (-U / -UC)</label>
+          <label class="check-row"><input type="checkbox" id="cfgPreferChineseSub" /> 去重保留优先级：优先保留中文字幕版 (-C / 已有中字)</label>
+          <label class="check-row"><input type="checkbox" id="cfgProtectSeeding" /> 开启做种保护（跳过非硬链接且未在 qB/TR 中定位的独立文件）</label>
+          <label class="check-row"><input type="checkbox" id="cfgAutoDedupOnScan" /> 定时扫描后自动将安全重复项移入「重复」目录</label>
+
+          <div class="section-divider">qBittorrent 无损迁移配置（通过 setLocation API 移动做种路径，不断种）</div>
+          <label class="check-row"><input type="checkbox" id="cfgQbEnabled" /> 启用 qBittorrent 对接</label>
+          <div class="form-grid" style="margin-top:8px;">
+            <div class="field"><label>qBittorrent WebUI 地址</label><input type="text" id="cfgQbUrl" placeholder="http://192.168.1.100:8080" /></div>
+            <div class="field"><label>qB 容器内对应 /media 的路径</label><input type="text" id="cfgQbPrefix" placeholder="/downloads" /></div>
+            <div class="field"><label>qB 用户名</label><input type="text" id="cfgQbUser" placeholder="admin" /></div>
+            <div class="field"><label>qB 密码</label><input type="password" id="cfgQbPass" /></div>
+          </div>
+
+          <div class="section-divider">Transmission 无损迁移配置（通过 RPC torrent-set-location 移动，不断种）</div>
+          <label class="check-row"><input type="checkbox" id="cfgTrEnabled" /> 启用 Transmission 对接</label>
+          <div class="form-grid" style="margin-top:8px;">
+            <div class="field"><label>Transmission RPC 地址</label><input type="text" id="cfgTrUrl" placeholder="http://192.168.1.100:9091" /></div>
+            <div class="field"><label>TR 容器内对应 /media 的路径</label><input type="text" id="cfgTrPrefix" placeholder="/downloads" /></div>
+            <div class="field"><label>TR 用户名（无密码可留空）</label><input type="text" id="cfgTrUser" /></div>
+            <div class="field"><label>TR 密码</label><input type="password" id="cfgTrPass" /></div>
+          </div>
+
+          <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button class="sm primary" type="button" onclick="saveAndTestDownloaders()">保存并测试 qB / Transmission 连接</button>
+            <span class="hint" id="dlTestResult"></span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button onclick="closeModal('configModal')">取消</button>
+        <button class="primary" onclick="saveConfig()">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connectivity Modal -->
+  <div class="modal-backdrop" id="connModal" onclick="if(event.target===this) closeModal('connModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>网络代理与各站点连通性检测</h3>
+        <button class="sm" onclick="closeModal('connModal')">关闭</button>
+      </div>
+      <div class="modal-body" id="connBody">
+        <div class="hint">点击下方按钮开始检测...</div>
+      </div>
+      <div class="modal-foot">
+        <button class="primary" onclick="runConnectivityTest()">重新检测</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-box">
+      <h3 style="margin-bottom:8px;">NAS Media Manager</h3>
+      <div class="hint" style="margin-bottom:16px;">当前实例已开启访问密码保护，请输入密码继续：</div>
+      <div class="field">
+        <input type="password" id="loginPasswordInput" placeholder="输入访问密码..." onkeydown="if(event.key==='Enter') submitLogin()" />
+      </div>
+      <button class="primary" style="width:100%;" onclick="submitLogin()">登录</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let viewMode = localStorage.getItem('zspace_view_mode') || 'cinema';
+    let currentFilter = 'all';
+    let cinemaFavOnly = false;
+    let cinemaSubOnly = false;
+    let searchTimer = null;
+    let currentSubVideoId = null;
+    let currentDetailVideoId = null;
+    let progressTimer = null;
+    let posterCacheVer = 1;
+    const selectedIds = new Set();
+    let visibleVideoIds = [];
+    let currentDupGroups = [];
+    const dedupKeepSelection = {};
+
+    function toast(msg, ms = 3200) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    async function api(url, opts = {}) {
+      const resp = await fetch(url, opts);
+      if (resp.status === 401 && !url.startsWith('/api/auth/')) {
+        document.getElementById('loginOverlay').classList.add('open');
+        throw new Error('请先输入访问密码登录');
+      }
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || data.message || `HTTP ${resp.status}`);
+      return data;
+    }
+
+    async function submitLogin() {
+      const pw = document.getElementById('loginPasswordInput').value;
+      try {
+        await api('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pw })
+        });
+        document.getElementById('loginOverlay').classList.remove('open');
+        document.getElementById('loginPasswordInput').value = '';
+        toast('登录成功');
+        await refreshAll();
+      } catch (e) { toast(e.message || '密码错误'); }
+    }
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return '';
+      const gb = bytes / (1024 ** 3);
+      return gb >= 1 ? `${gb.toFixed(2)} GB` : `${(bytes / (1024 ** 2)).toFixed(0)} MB`;
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = n => String(n).padStart(2, '0');
+      return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+    }
+
+    function switchViewMode(mode) {
+      viewMode = mode;
+      localStorage.setItem('zspace_view_mode', mode);
+      document.getElementById('modeCinemaBtn').classList.toggle('active', mode === 'cinema');
+      document.getElementById('modeManageBtn').classList.toggle('active', mode === 'manage');
+      document.getElementById('modeDedupBtn').classList.toggle('active', mode === 'dedup');
+      document.getElementById('cinemaView').classList.toggle('hidden', mode !== 'cinema');
+      document.getElementById('manageView').classList.toggle('hidden', mode !== 'manage');
+      document.getElementById('dedupView').classList.toggle('hidden', mode !== 'dedup');
+      if (mode === 'dedup') {
+        loadDuplicates();
+      } else {
+        loadVideos();
+        if (mode === 'manage') loadLogs();
+      }
+    }
+
+    async function loadFacets() {
+      try {
+        const f = await api('/api/facets');
+        const fill = (id, label, list) => {
+          const sel = document.getElementById(id);
+          const prev = sel.value;
+          sel.innerHTML = `<option value="">${label}</option>` +
+            (list || []).map(x => `<option value="${esc(x.name)}">${esc(x.name)} (${x.count})</option>`).join('');
+          sel.value = prev;
+        };
+        fill('facetActor', '全部演职员', f.actors);
+        fill('facetStudio', '全部制作方', f.studios);
+        fill('facetGenre', '全部标签', f.genres);
+      } catch (_) {}
+    }
+
+    async function loadStats() {
+      const data = await api('/api/stats');
+      const s = data.stats || {};
+      document.getElementById('appVersion').textContent = 'v' + (data.version || '1.0.0');
+      document.getElementById('stTotal').textContent = s.total || 0;
+      document.getElementById('stScraped').textContent = s.scraped || 0;
+      document.getElementById('stMissingScrape').textContent = s.missing_scrape || 0;
+      document.getElementById('stWithSub').textContent = s.with_subtitle || 0;
+      document.getElementById('stMissingSub').textContent = s.missing_subtitle || 0;
+      document.getElementById('stComplete').textContent = s.complete || 0;
+      const dupCount = s.duplicate_groups || 0;
+      const dupBadge = document.getElementById('dupBadgeCount');
+      dupBadge.textContent = dupCount;
+      dupBadge.classList.toggle('hidden', dupCount === 0);
+
+      const job = data.job || {};
+      const banner = document.getElementById('jobBanner');
+      if (job.running) {
+        banner.classList.add('active');
+        const pct = job.total ? Math.round((job.completed / job.total) * 100) : 0;
+        document.getElementById('jobTitle').textContent = `批量任务进行中 (${job.completed}/${job.total}) - 当前: ${job.current || '...'}`;
+        document.getElementById('jobDetail').textContent = `成功 ${job.succeeded} | 失败 ${job.failed}`;
+        document.getElementById('jobFill').style.width = `${pct}%`;
+      } else {
+        banner.classList.remove('active');
+      }
+    }
+
+    async function loadVideos() {
+      const params = new URLSearchParams();
+      if (viewMode === 'cinema') {
+        const q = document.getElementById('cinemaSearch').value.trim();
+        const actor = document.getElementById('facetActor').value;
+        const studio = document.getElementById('facetStudio').value;
+        const genre = document.getElementById('facetGenre').value;
+        const sort = document.getElementById('cinemaSort').value;
+        if (q) params.set('search', q);
+        if (actor) params.set('actor', actor);
+        if (studio) params.set('studio', studio);
+        if (genre) params.set('genre', genre);
+        if (cinemaFavOnly) params.set('favorite', 'true');
+        if (sort) params.set('sort', sort);
+      } else {
+        const q = document.getElementById('manageSearch').value.trim();
+        params.set('filter', currentFilter);
+        if (q) params.set('search', q);
+      }
+
+      const data = await api(`/api/videos?${params.toString()}`);
+      let items = data.items || [];
+      if (viewMode === 'cinema' && cinemaSubOnly) {
+        items = items.filter(v => v.has_subtitle || v.has_chinese_sub_tag);
+      }
+
+      window._videosById = {};
+      visibleVideoIds = items.map(v => v.id);
+      items.forEach(v => { window._videosById[v.id] = v; });
+
+      if (viewMode === 'cinema') {
+        renderPosterWall(items);
+      } else {
+        renderManageCards(items);
+      }
+    }
+
+    function renderPosterWall(items) {
+      document.getElementById('cinemaCountLabel').textContent = `共 ${items.length} 部`;
+      const wall = document.getElementById('posterWall');
+      if (!items.length) {
+        wall.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+          <div style="font-size:16px;margin-bottom:8px;">当前筛选下暂无影片</div>
+          <div class="hint">点击右上角「扫描目录」扫描极空间媒体目录，或点击「重置」清除筛选条件。</div>
+        </div>`;
+        return;
+      }
+
+      wall.innerHTML = items.map(v => {
+        const code = v.effective_code || v.filename;
+        const posterHtml = v.has_poster
+          ? `<img src="/api/videos/${v.id}/artwork?kind=poster&v=${posterCacheVer}" loading="lazy" decoding="async" alt="${esc(code)}" />`
+          : `<div style="padding:12px;text-align:center;font-size:12px;">${esc(code)}<br/><span class="hint">待刮削</span></div>`;
+        const actors = (v.actors || []).slice(0, 2).join(' · ');
+        const subline = [actors, v.release_date || formatSize(v.file_size)].filter(Boolean).join(' · ');
+        const resumePct = v.resume_seconds > 10 ? Math.min(95, Math.max(8, Math.round((v.resume_seconds / 5400) * 100))) : 0;
+
+        return `<div class="poster-card" onclick="openDetailModal(${v.id})">
+          <div class="poster-thumb">
+            ${posterHtml}
+            <div class="poster-badges">
+              <span class="p-badge code">${esc(v.effective_code || '未识别')}</span>
+              ${(v.has_subtitle || v.has_chinese_sub_tag) ? '<span class="p-badge sub">中字</span>' : ''}
+              ${v.is_uncensored_leak ? '<span class="p-badge unc">U版</span>' : ''}
+            </div>
+            <button class="fav-corner ${v.is_favorite ? 'active' : ''}" onclick="event.stopPropagation(); toggleFavorite(${v.id})" title="收藏">♥</button>
+            <div class="play-overlay"><div class="play-circle">▶</div></div>
+            ${resumePct ? `<div class="resume-bar"><span style="width:${resumePct}%"></span></div>` : ''}
+          </div>
+          <div class="poster-caption">
+            <div class="poster-title" title="${esc(v.title || v.filename)}">${esc(v.title || v.filename)}</div>
+            <div class="poster-sub" title="${esc(subline)}">${esc(subline || v.filename)}</div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderManageCards(items) {
+      const grid = document.getElementById('cardsGrid');
+      if (!items.length) {
+        visibleVideoIds = [];
+        updateSelectionUI();
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+          <div style="font-size:16px;margin-bottom:8px;">当前筛选下暂无视频</div>
+          <div class="hint">请点击右上角「扫描目录」发现视频。</div>
+        </div>`;
+        return;
+      }
+
+      grid.innerHTML = items.map(v => {
+        const code = v.effective_code || '未识别番号';
+        const isSel = selectedIds.has(v.id);
+        const posterHtml = v.has_poster
+          ? `<img src="/api/videos/${v.id}/artwork?kind=poster&v=${posterCacheVer}" loading="lazy" alt="${esc(code)}" />`
+          : `<span>无海报</span>`;
+        const actors = (v.actors || []).slice(0, 3).join(' / ');
+        const subline = [v.release_date, v.studio, actors, formatSize(v.file_size)].filter(Boolean).join(' · ');
+
+        return `<div class="card ${isSel ? 'selected' : ''}" id="card-${v.id}">
+          <input type="checkbox" class="card-check" ${isSel ? 'checked' : ''} onchange="toggleSelect(${v.id}, this.checked)" title="勾选批量操作" />
+          <div class="card-top">
+            <div class="poster-box" onclick="openDetailModal(${v.id})" title="点击打开详情与播放器">${posterHtml}</div>
+            <div class="card-meta">
+              <div class="code-row">
+                <span class="code-tag">${esc(code)}</span>
+                ${v.is_uncensored_leak ? '<span class="mini-badge u">U版</span>' : ''}
+                ${v.has_chinese_sub_tag ? '<span class="mini-badge c">内嵌/C</span>' : ''}
+              </div>
+              <div class="card-title" title="${esc(v.title || v.filename)}">${esc(v.title || v.filename)}</div>
+              <div class="card-subtext" title="${esc(subline)}">${esc(subline || v.filename)}</div>
+              <div class="card-subtext" title="${esc(v.dir_path)}">${esc(v.dir_path)}</div>
+              <div class="status-row">
+                <span class="st-pill ${v.has_nfo ? 'ok' : 'miss'}">NFO ${v.has_nfo ? '✓' : '缺'}</span>
+                <span class="st-pill ${v.has_poster ? 'ok' : 'miss'}">海报 ${v.has_poster ? '✓' : '缺'}</span>
+                <span class="st-pill ${v.has_fanart ? 'ok' : 'miss'}">背景 ${v.has_fanart ? '✓' : '缺'}</span>
+                <span class="st-pill ${v.has_subtitle ? 'ok' : 'miss'}">中字 ${v.has_subtitle ? '✓' : '缺'}</span>
+              </div>
+            </div>
+          </div>
+          ${v.last_error ? `<div class="card-err">${esc(v.last_error)}</div>` : ''}
+          <div class="card-actions">
+            <button class="sm primary" onclick="openDetailModal(${v.id}, true)">▶ 播放</button>
+            <button class="sm" onclick="scrapeOne(${v.id}, true)" title="强制覆盖已有 NFO 和图片">重刮</button>
+            <button class="sm success" onclick="openSubModal(${v.id})">选字幕</button>
+            <button class="sm" onclick="editCode(${v.id})">改编号</button>
+          </div>
+        </div>`;
+      }).join('');
+      updateSelectionUI();
+    }
+
+    // Cinema Detail & Streaming Player
+    async function openDetailModal(videoId, autoPlay = false) {
+      currentDetailVideoId = videoId;
+      document.getElementById('detailModal').classList.add('open');
+      const body = document.getElementById('detailModalBody');
+      body.innerHTML = '<div class="hint" style="padding:36px;text-align:center;">正在加载影片详情...</div>';
+
+      try {
+        const d = await api(`/api/videos/${videoId}`);
+        const v = d.item;
+        const code = v.effective_code || v.filename;
+        document.getElementById('detailModalTitle').textContent = `${code} · ${v.filename}`;
+
+        const origin = window.location.origin;
+        const streamUrl = `${origin}/api/videos/${v.id}/stream`;
+        const encodedStream = encodeURIComponent(streamUrl);
+        const vttUrl = `/api/videos/${v.id}/subtitle/vtt?v=${Date.now()}`;
+        const rawSubUrl = `${origin}/api/videos/${v.id}/subtitle/raw`;
+        const fanartStyle = v.has_fanart
+          ? `background-image:url('/api/videos/${v.id}/artwork?kind=fanart&v=${posterCacheVer}')`
+          : (v.has_poster ? `background-image:url('/api/videos/${v.id}/artwork?kind=poster&v=${posterCacheVer}')` : '');
+
+        const actorsHtml = (d.actor_cards || []).map(a => {
+          const av = a.has_avatar
+            ? `<img class="actor-avatar" src="/api/videos/${v.id}/actor-avatar?name=${encodeURIComponent(a.name)}" alt="" />`
+            : `<span class="actor-avatar">${esc(a.name.slice(0,1))}</span>`;
+          return `<span class="actor-chip" onclick="filterByActor('${esc(a.name)}')">${av}<span>${esc(a.name)}</span></span>`;
+        }).join('');
+
+        const genresHtml = (v.genres || []).map(g =>
+          `<span class="genre-chip" onclick="filterByGenre('${esc(g)}')">${esc(g)}</span>`
+        ).join('');
+
+        const resumeLabel = v.resume_seconds > 10 ? `▶ 继续播放 (${formatTime(v.resume_seconds)})` : '▶ 网页原画播放';
+
+        body.innerHTML = `
+          <div class="player-wrap" id="inlinePlayerWrap">
+            <video id="inlineVideo" controls playsinline preload="metadata" crossorigin="anonymous">
+              <source src="/api/videos/${v.id}/stream" />
+              ${v.has_subtitle ? `<track kind="subtitles" srclang="zh" label="中文字幕" src="${vttUrl}" default />` : ''}
+            </video>
+            <div class="player-bar">
+              <span>${v.has_subtitle ? '✅ 已自动挂载本地中文字幕 (' + esc(d.subtitle_filename) + ')' : '⚠️ 暂无本地外挂字幕，可点下方「选字幕」下载'}</span>
+              <div style="display:flex;gap:8px;">
+                <button class="sm" onclick="restartInlineVideo()">从头播放</button>
+                <button class="sm" onclick="stopInlinePlayer()">收起播放器</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-hero">
+            <div class="detail-backdrop" style="${fanartStyle}"></div>
+            <div class="detail-hero-inner">
+              <div class="detail-poster">
+                ${v.has_poster ? `<img src="/api/videos/${v.id}/artwork?kind=poster&v=${posterCacheVer}" alt="${esc(code)}" />` : '<span>无海报</span>'}
+              </div>
+              <div class="detail-info">
+                <div class="detail-title">${esc(v.title || v.filename)}</div>
+                <div class="detail-meta-row">
+                  <span class="detail-meta-chip">编号: ${esc(code)}</span>
+                  ${v.release_date ? `<span class="detail-meta-chip">发行: ${esc(v.release_date)}</span>` : ''}
+                  ${d.runtime ? `<span class="detail-meta-chip">片长: ${esc(d.runtime)} 分钟</span>` : ''}
+                  ${v.studio ? `<span class="detail-meta-chip" style="cursor:pointer;" onclick="filterByStudio('${esc(v.studio)}')">厂商: ${esc(v.studio)}</span>` : ''}
+                  ${d.series ? `<span class="detail-meta-chip">系列: ${esc(d.series)}</span>` : ''}
+                  <span class="detail-meta-chip">${formatSize(v.file_size)}</span>
+                  ${v.has_subtitle ? '<span class="detail-meta-chip" style="color:#4ade80;">中文字幕 ✓</span>' : ''}
+                </div>
+                <div class="detail-actions">
+                  <button class="primary" onclick="startInlinePlayer(${v.resume_seconds || 0})">${resumeLabel}</button>
+                  <button class="${v.is_favorite ? 'pink' : ''}" id="detailFavBtn" onclick="toggleFavorite(${v.id}, true)">${v.is_favorite ? '♥ 已收藏' : '♡ 收藏'}</button>
+                  <button class="success" onclick="openSubModal(${v.id})">选字幕</button>
+                  <button onclick="scrapeOne(${v.id}, true).then(() => openDetailModal(${v.id}))">重刮元数据</button>
+                </div>
+                ${actorsHtml ? `<div class="actors-strip">${actorsHtml}</div>` : ''}
+                ${genresHtml ? `<div class="genre-strip">${genresHtml}</div>` : ''}
+                ${d.plot ? `<div class="detail-plot">${esc(d.plot)}</div>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="ext-players">
+            <div class="ext-players-title">外部原生播放器一键直连（若遇 HEVC/H.265 或 MKV 浏览器无法硬解，强烈推荐点这里零转码直播）：</div>
+            <div class="ext-players-row">
+              <a class="ext-link" href="potplayer://${streamUrl}">PotPlayer (Win)</a>
+              <a class="ext-link" href="vlc://${streamUrl}">VLC</a>
+              <a class="ext-link" href="iina://weblink?url=${encodedStream}">IINA (Mac)</a>
+              <a class="ext-link" href="infuse://x-callback-url/play?url=${encodedStream}">Infuse (iOS/Apple)</a>
+              <a class="ext-link" href="nplayer-${streamUrl}">nPlayer</a>
+              <button class="sm" onclick="copyText('${esc(streamUrl)}', '已复制视频直链')">复制视频直链</button>
+              ${v.has_subtitle ? `<a class="ext-link" href="${rawSubUrl}" download>下载中文字幕 (.srt)</a>` : ''}
+            </div>
+            <div class="hint" style="margin-top:8px;">本地路径：${esc(v.file_path)}</div>
+          </div>
+        `;
+
+        if (autoPlay) startInlinePlayer(v.resume_seconds || 0);
+      } catch (e) {
+        body.innerHTML = `<div class="conn-fail" style="padding:20px;">加载失败: ${esc(e.message)}</div>`;
+      }
+    }
+
+    function startInlinePlayer(resumeSec = 0) {
+      const wrap = document.getElementById('inlinePlayerWrap');
+      const vid = document.getElementById('inlineVideo');
+      if (!wrap || !vid) return;
+      wrap.classList.add('open');
+
+      if (vid.textTracks && vid.textTracks.length > 0) {
+        vid.textTracks[0].mode = 'showing';
+      }
+
+      const seekOnce = () => {
+        if (resumeSec > 10 && isFinite(vid.duration) && resumeSec < vid.duration - 15) {
+          vid.currentTime = resumeSec;
+        }
+        if (vid.textTracks && vid.textTracks.length > 0) {
+          vid.textTracks[0].mode = 'showing';
+        }
+        vid.removeEventListener('loadedmetadata', seekOnce);
+      };
+      if (vid.readyState >= 1) seekOnce();
+      else vid.addEventListener('loadedmetadata', seekOnce);
+
+      vid.play().catch(() => {});
+      savePlaybackProgress(currentDetailVideoId, resumeSec, true);
+
+      clearInterval(progressTimer);
+      progressTimer = setInterval(() => {
+        if (currentDetailVideoId && vid && !vid.paused && vid.currentTime > 5) {
+          savePlaybackProgress(currentDetailVideoId, vid.currentTime, false);
+        }
+      }, 10000);
+
+      vid.onpause = () => {
+        if (currentDetailVideoId && vid.currentTime > 3) {
+          savePlaybackProgress(currentDetailVideoId, vid.currentTime, false);
+        }
+      };
+    }
+
+    function restartInlineVideo() {
+      const vid = document.getElementById('inlineVideo');
+      if (vid) { vid.currentTime = 0; vid.play().catch(() => {}); }
+    }
+
+    function stopInlinePlayer() {
+      clearInterval(progressTimer);
+      const vid = document.getElementById('inlineVideo');
+      if (vid) {
+        if (currentDetailVideoId && vid.currentTime > 3) {
+          savePlaybackProgress(currentDetailVideoId, vid.currentTime, false);
+        }
+        vid.pause();
+      }
+      const wrap = document.getElementById('inlinePlayerWrap');
+      if (wrap) wrap.classList.remove('open');
+    }
+
+    function closeDetailModal() {
+      stopInlinePlayer();
+      currentDetailVideoId = null;
+      document.getElementById('detailModal').classList.remove('open');
+      loadVideos();
+    }
+
+    async function savePlaybackProgress(videoId, seconds, incrementPlay) {
+      if (!videoId) return;
+      try {
+        await fetch(`/api/videos/${videoId}/progress`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ seconds, increment_play: incrementPlay })
+        });
+      } catch (_) {}
+    }
+
+    async function toggleFavorite(videoId, inDetail = false) {
+      try {
+        const r = await api(`/api/videos/${videoId}/favorite`, { method: 'POST' });
+        const fav = !!r.item.is_favorite;
+        toast(fav ? '已加入收藏 ♥' : '已取消收藏');
+        if (inDetail) {
+          const btn = document.getElementById('detailFavBtn');
+          if (btn) {
+            btn.classList.toggle('pink', fav);
+            btn.textContent = fav ? '♥ 已收藏' : '♡ 收藏';
+          }
+        }
+        loadVideos();
+      } catch (e) { toast('操作失败: ' + e.message); }
+    }
+
+    function filterByActor(name) {
+      closeDetailModal();
+      switchViewMode('cinema');
+      document.getElementById('facetActor').value = name;
+      loadVideos();
+    }
+
+    function filterByGenre(name) {
+      closeDetailModal();
+      switchViewMode('cinema');
+      document.getElementById('facetGenre').value = name;
+      loadVideos();
+    }
+
+    function filterByStudio(name) {
+      closeDetailModal();
+      switchViewMode('cinema');
+      document.getElementById('facetStudio').value = name;
+      loadVideos();
+    }
+
+    function toggleCinemaFav() {
+      cinemaFavOnly = !cinemaFavOnly;
+      document.getElementById('chipFav').classList.toggle('active', cinemaFavOnly);
+      loadVideos();
+    }
+
+    function toggleCinemaSubOnly() {
+      cinemaSubOnly = !cinemaSubOnly;
+      document.getElementById('chipSubOnly').classList.toggle('active', cinemaSubOnly);
+      loadVideos();
+    }
+
+    function resetCinemaFilters() {
+      document.getElementById('cinemaSearch').value = '';
+      document.getElementById('facetActor').value = '';
+      document.getElementById('facetStudio').value = '';
+      document.getElementById('facetGenre').value = '';
+      document.getElementById('cinemaSort').value = 'updated';
+      cinemaFavOnly = false;
+      cinemaSubOnly = false;
+      document.getElementById('chipFav').classList.remove('active');
+      document.getElementById('chipSubOnly').classList.remove('active');
+      loadVideos();
+    }
+
+    async function copyText(text, okMsg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(okMsg || '已复制');
+      } catch (_) {
+        prompt('请手动复制链接：', text);
+      }
+    }
+
+    // Manage Mode & Logs
+    async function loadLogs() {
+      const data = await api('/api/logs?limit=120');
+      const body = document.getElementById('logsBody');
+      const logs = data.logs || [];
+      if (!logs.length) { body.innerHTML = '<div class="hint">暂无日志</div>'; return; }
+      body.innerHTML = logs.map(l => `
+        <div class="log-line">
+          <span class="log-time">${esc(l.timestamp)}</span>
+          <span class="log-lvl ${esc(l.level)}">${esc(l.level)}</span>
+          <span class="log-cat">[${esc(l.category)}]</span>
+          <span>${esc(l.message)}</span>
+        </div>
+      `).join('');
+    }
+
+    async function clearLogs() { await api('/api/logs', { method: 'DELETE' }); loadLogs(); }
+
+    function setFilter(f) {
+      currentFilter = f;
+      document.querySelectorAll('#filterPills .pill').forEach(p => p.classList.toggle('active', p.dataset.filter === f));
+      loadVideos();
+    }
+
+    function debounceLoad() { clearTimeout(searchTimer); searchTimer = setTimeout(loadVideos, 220); }
+
+    async function scanMedia() {
+      toast('正在扫描媒体目录...');
+      try {
+        const r = await api('/api/scan', { method: 'POST' });
+        toast(`扫描完成：共发现 ${r.scanned} 个视频`);
+        await refreshAll();
+      } catch (e) { toast('扫描失败: ' + e.message); }
+    }
+
+    async function scrapeOne(id, force) {
+      toast(force ? '正在强制重新刮削...' : '正在刮削元数据并下载字幕...');
+      try {
+        const r = await api(`/api/videos/${id}/scrape`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ download_subtitle: true, force })
+        });
+        posterCacheVer++;
+        toast(r.message);
+        await refreshAll();
+      } catch (e) { toast('刮削失败: ' + e.message); }
+    }
+
+    async function editCode(id) {
+      const current = (window._videosById && window._videosById[id]?.effective_code) || '';
+      const val = prompt('请输入正确的媒体编号（如 ABC-123）：', current);
+      if (val === null) return;
+      try {
+        await api(`/api/videos/${id}/code`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ custom_code: val.trim() })
+        });
+        toast('媒体编号已更新');
+        await loadVideos();
+      } catch (e) { toast('更新失败: ' + e.message); }
+    }
+
+    function updateSelectionUI() {
+      const count = selectedIds.size;
+      document.getElementById('selCount').textContent = count;
+      document.getElementById('btnRescrapeSel').disabled = count === 0;
+      document.getElementById('btnScrapeSel').disabled = count === 0;
+      document.getElementById('btnSubSel').disabled = count === 0;
+    }
+
+    function toggleSelect(id, checked) {
+      const next = (typeof checked === 'boolean') ? checked : !selectedIds.has(id);
+      if (next) selectedIds.add(id); else selectedIds.delete(id);
+      const card = document.getElementById('card-' + id);
+      if (card) {
+        card.classList.toggle('selected', next);
+        const cb = card.querySelector('.card-check');
+        if (cb) cb.checked = next;
+      }
+      updateSelectionUI();
+    }
+
+    function selectAllVisible() { visibleVideoIds.forEach(id => toggleSelect(id, true)); }
+    function invertSelection() { visibleVideoIds.forEach(id => toggleSelect(id, !selectedIds.has(id))); }
+    function clearSelection() { Array.from(selectedIds).forEach(id => toggleSelect(id, false)); selectedIds.clear(); updateSelectionUI(); }
+
+    async function startBatch(mode, force = false, videoIds = []) {
+      try {
+        const r = await api('/api/batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode, force, video_ids: videoIds })
+        });
+        toast(r.message);
+        await loadStats();
+      } catch (e) { toast('启动失败: ' + e.message); }
+    }
+
+    async function forceRescrapeAll() {
+      if (!confirm('确认要对媒体库中【全部视频】执行强制重刮（覆盖已有 NFO 和图片并补全字幕）吗？')) return;
+      await startBatch('all_scrape', true);
+    }
+
+    async function runSelectedBatch(mode, force) {
+      const ids = Array.from(selectedIds);
+      if (!ids.length) { toast('请先勾选需要处理的视频'); return; }
+      if (force && mode === 'selected_scrape') {
+        if (!confirm(`确认对已勾选的 ${ids.length} 个视频执行一键重刮吗？`)) return;
+      }
+      await startBatch(mode, force, ids);
+    }
+
+    async function cancelBatch() { await api('/api/batch/cancel', { method: 'POST' }); toast('已发送停止指令'); }
+
+    // Subtitle Modal
+    function openSubModal(videoId) {
+      currentSubVideoId = videoId;
+      const code = (window._videosById && window._videosById[videoId]?.effective_code) || '';
+      document.getElementById('subModalTitle').textContent = `中文字幕管理 - ${code || '未识别'}`;
+      document.getElementById('subSearchCode').value = code;
+      document.getElementById('subModal').classList.add('open');
+      searchSubtitlesNow();
+    }
+
+    async function searchSubtitlesNow() {
+      if (!currentSubVideoId) return;
+      const list = document.getElementById('subCandidatesList');
+      list.innerHTML = '<div class="hint" style="padding:18px;text-align:center;">正在从各字幕站搜索候选字幕...</div>';
+      const query = document.getElementById('subSearchCode').value.trim();
+      try {
+        const data = await api(`/api/videos/${currentSubVideoId}/subtitle/search?query=${encodeURIComponent(query)}`);
+        const cands = data.candidates || [];
+        if (!cands.length) {
+          list.innerHTML = '<div class="hint" style="padding:18px;text-align:center;">未搜索到匹配的中文字幕，可尝试调整番号或手动上传本地字幕。</div>';
+          return;
+        }
+        window._subCandidates = cands;
+        list.innerHTML = cands.map((c, idx) => `
+          <div class="sub-item">
+            <div class="sub-info">
+              <div class="sub-title">${esc(c.title)}</div>
+              <div class="sub-meta">
+                <span>来源: <strong>${esc(c.provider)}</strong></span>
+                <span>语言: ${esc(c.language)}</span>
+                <span>${c.is_machine_translated ? '机翻/在线翻译' : '原生中字'}</span>
+                <span>下载/热度: ${c.downloads}</span>
+                <span>评分: ${c.score}</span>
+              </div>
+            </div>
+            <button class="sm primary" onclick="applyCandidate(${idx})">下载应用</button>
+          </div>
+        `).join('');
+      } catch (e) { list.innerHTML = `<div class="conn-fail" style="padding:14px;">搜索失败: ${esc(e.message)}</div>`; }
+    }
+
+    async function applyCandidate(idx) {
+      const cand = (window._subCandidates || [])[idx];
+      if (!cand || !currentSubVideoId) return;
+      toast('正在下载并转换字幕...');
+      try {
+        const r = await api(`/api/videos/${currentSubVideoId}/subtitle/apply`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cand)
+        });
+        toast(r.message);
+        if (r.success) {
+          closeModal('subModal');
+          await refreshAll();
+          if (currentDetailVideoId === currentSubVideoId) openDetailModal(currentDetailVideoId);
+        }
+      } catch (e) { toast('下载应用失败: ' + e.message); }
+    }
+
+    async function autoDownloadSubFromModal() {
+      if (!currentSubVideoId) return;
+      toast('正在自动优选并下载中文字幕...');
+      try {
+        const r = await api(`/api/videos/${currentSubVideoId}/subtitle/auto`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true })
+        });
+        toast(r.message);
+        if (r.success) {
+          closeModal('subModal');
+          await refreshAll();
+          if (currentDetailVideoId === currentSubVideoId) openDetailModal(currentDetailVideoId);
+        }
+      } catch (e) { toast('下载失败: ' + e.message); }
+    }
+
+    async function uploadSubtitleNow() {
+      const input = document.getElementById('subUploadInput');
+      if (!input.files.length || !currentSubVideoId) { toast('请先选择字幕文件'); return; }
+      const fd = new FormData();
+      fd.append('file', input.files[0]);
+      try {
+        const r = await api(`/api/videos/${currentSubVideoId}/subtitle/upload`, { method: 'POST', body: fd });
+        toast(r.message);
+        if (r.success) {
+          closeModal('subModal');
+          await refreshAll();
+          if (currentDetailVideoId === currentSubVideoId) openDetailModal(currentDetailVideoId);
+        }
+      } catch (e) { toast('上传失败: ' + e.message); }
+    }
+
+    // Config & Connectivity Modals
+    async function openConfigModal(initialTab = 'tabProxy') {
+      try {
+        const cfg = await api('/api/config');
+        document.getElementById('cfgProxyEnabled').checked = !!cfg.proxy.enabled;
+        document.getElementById('cfgHttpProxy').value = cfg.proxy.http_proxy || '';
+        document.getElementById('cfgHttpsProxy').value = cfg.proxy.https_proxy || '';
+        document.getElementById('cfgWebPassword').value = (cfg.security && cfg.security.web_password) || '';
+        const ms = cfg.metadata_source || {};
+        document.getElementById('cfgMetaUrl').value = ms.base_url || '';
+        document.getElementById('cfgMetaDelay').value = ms.request_delay ?? 1.5;
+        document.getElementById('cfgMetaMirrors').value = (ms.mirror_urls || []).join(', ');
+        document.getElementById('cfgMetaCookie').value = ms.cookie || '';
+        document.getElementById('cfgMetaUA').value = ms.user_agent || '';
+        document.getElementById('cfgDownloadAvatars').checked = !!ms.download_actor_avatars;
+        document.getElementById('cfgDownloadExtraFanart').checked = !!ms.download_extrafanart;
+        document.getElementById('cfgSubEnabled').checked = !!cfg.subtitle.enabled;
+        document.getElementById('cfgSubProviders').value = (cfg.subtitle.providers || []).join(', ');
+        document.getElementById('cfgSubSuffix').value = cfg.subtitle.subtitle_suffix || '.zh.srt';
+        document.getElementById('cfgSubcatUrl').value = cfg.subtitle.subtitlecat_base_url || '';
+        document.getElementById('cfgOsApiKey').value = cfg.subtitle.opensubtitles_api_key || '';
+        document.getElementById('cfgOsUser').value = cfg.subtitle.opensubtitles_username || '';
+        document.getElementById('cfgOsPass').value = cfg.subtitle.opensubtitles_password || '';
+        document.getElementById('cfgAssrtToken').value = cfg.subtitle.assrt_token || '';
+        document.getElementById('cfgSubhdCookie').value = cfg.subtitle.subhd_cookie || '';
+        document.getElementById('cfgSubConvertT2S').checked = !!cfg.subtitle.convert_t2s;
+        document.getElementById('cfgSubSkipExists').checked = !!cfg.subtitle.skip_if_exists;
+        document.getElementById('cfgSubcatTranslate').checked = !!cfg.subtitle.subtitlecat_allow_translate;
+        document.getElementById('cfgMediaDirs').value = (cfg.scraper.media_dirs || []).join(', ');
+        document.getElementById('cfgMinSizeMb').value = cfg.scraper.min_file_size_mb ?? 50;
+        document.getElementById('cfgScanInterval').value = cfg.scraper.auto_scan_interval_minutes ?? 30;
+        document.getElementById('cfgTitleFormat').value = cfg.scraper.title_format || '{code} {title}';
+        document.getElementById('cfgPosterCropMode').value = cfg.scraper.poster_crop_mode || 'right';
+        document.getElementById('cfgWriteVideoNfo').checked = !!cfg.scraper.write_video_nfo;
+        document.getElementById('cfgWriteMovieNfo').checked = !!cfg.scraper.write_movie_nfo;
+        document.getElementById('cfgAutoScan').checked = !!cfg.scraper.auto_scan_enabled;
+        document.getElementById('cfgAutoScrape').checked = !!cfg.scraper.auto_scrape_on_scan;
+        document.getElementById('cfgIgnoreDirs').value = (cfg.scraper.ignore_dirs || ['重复', 'duplicates']).join(', ');
+
+        const d = cfg.dedup || {};
+        document.getElementById('cfgDupDir').value = d.duplicate_dir || '/media/重复';
+        document.getElementById('cfgLocalMediaPrefix').value = d.local_media_prefix || '/media';
+        document.getElementById('cfgPreferExtended').checked = d.prefer_extended_edition !== false;
+        document.getElementById('cfgPreferChineseSub').checked = d.prefer_chinese_sub !== false;
+        document.getElementById('cfgProtectSeeding').checked = d.protect_seeding !== false;
+        document.getElementById('cfgAutoDedupOnScan').checked = !!d.auto_dedup_on_scan;
+        document.getElementById('cfgQbEnabled').checked = !!d.qb_enabled;
+        document.getElementById('cfgQbUrl').value = d.qb_url || '';
+        document.getElementById('cfgQbPrefix').value = d.qb_container_prefix || '/downloads/a';
+        document.getElementById('cfgQbUser').value = d.qb_username || 'admin';
+        document.getElementById('cfgQbPass').value = d.qb_password || '';
+        document.getElementById('cfgTrEnabled').checked = !!d.tr_enabled;
+        document.getElementById('cfgTrUrl').value = d.tr_url || '';
+        document.getElementById('cfgTrPrefix').value = d.tr_container_prefix || '/downloads/a';
+        document.getElementById('cfgTrUser').value = d.tr_username || '';
+        document.getElementById('cfgTrPass').value = d.tr_password || '';
+        document.getElementById('dlTestResult').textContent = '';
+
+        const tabBtn = document.querySelector(`#configModal .tab-btn[data-tab="${initialTab}"]`) || document.querySelector('#configModal .tab-btn');
+        if (tabBtn) switchTab(initialTab, tabBtn);
+        document.getElementById('configModal').classList.add('open');
+      } catch (e) { toast('读取配置失败: ' + e.message); }
+    }
+
+    function buildConfigPatch() {
+      const splitCsv = (id) => document.getElementById(id).value.split(',').map(s => s.trim()).filter(Boolean);
+      return {
+        security: {
+          web_password: document.getElementById('cfgWebPassword').value.trim(),
+        },
+        proxy: {
+          enabled: document.getElementById('cfgProxyEnabled').checked,
+          http_proxy: document.getElementById('cfgHttpProxy').value.trim(),
+          https_proxy: document.getElementById('cfgHttpsProxy').value.trim(),
+        },
+        metadata_source: {
+          base_url: document.getElementById('cfgMetaUrl').value.trim(),
+          request_delay: parseFloat(document.getElementById('cfgMetaDelay').value || '1.5'),
+          mirror_urls: splitCsv('cfgMetaMirrors'),
+          cookie: document.getElementById('cfgMetaCookie').value.trim(),
+          user_agent: document.getElementById('cfgMetaUA').value.trim(),
+          download_actor_avatars: document.getElementById('cfgDownloadAvatars').checked,
+          download_extrafanart: document.getElementById('cfgDownloadExtraFanart').checked,
+        },
+        subtitle: {
+          enabled: document.getElementById('cfgSubEnabled').checked,
+          providers: splitCsv('cfgSubProviders'),
+          subtitle_suffix: document.getElementById('cfgSubSuffix').value.trim() || '.zh.srt',
+          subtitlecat_base_url: document.getElementById('cfgSubcatUrl').value.trim(),
+          opensubtitles_api_key: document.getElementById('cfgOsApiKey').value.trim(),
+          opensubtitles_username: document.getElementById('cfgOsUser').value.trim(),
+          opensubtitles_password: document.getElementById('cfgOsPass').value.trim(),
+          assrt_token: document.getElementById('cfgAssrtToken').value.trim(),
+          subhd_cookie: document.getElementById('cfgSubhdCookie').value.trim(),
+          convert_t2s: document.getElementById('cfgSubConvertT2S').checked,
+          skip_if_exists: document.getElementById('cfgSubSkipExists').checked,
+          subtitlecat_allow_translate: document.getElementById('cfgSubcatTranslate').checked,
+        },
+        scraper: {
+          media_dirs: splitCsv('cfgMediaDirs'),
+          ignore_dirs: splitCsv('cfgIgnoreDirs'),
+          min_file_size_mb: parseInt(document.getElementById('cfgMinSizeMb').value || '50', 10),
+          auto_scan_interval_minutes: parseInt(document.getElementById('cfgScanInterval').value || '30', 10),
+          title_format: document.getElementById('cfgTitleFormat').value.trim() || '{code} {title}',
+          poster_crop_mode: document.getElementById('cfgPosterCropMode').value,
+          write_video_nfo: document.getElementById('cfgWriteVideoNfo').checked,
+          write_movie_nfo: document.getElementById('cfgWriteMovieNfo').checked,
+          auto_scan_enabled: document.getElementById('cfgAutoScan').checked,
+          auto_scrape_on_scan: document.getElementById('cfgAutoScrape').checked,
+        },
+        dedup: {
+          duplicate_dir: document.getElementById('cfgDupDir').value.trim() || '/media/重复',
+          local_media_prefix: document.getElementById('cfgLocalMediaPrefix').value.trim() || '/media',
+          prefer_extended_edition: document.getElementById('cfgPreferExtended').checked,
+          prefer_chinese_sub: document.getElementById('cfgPreferChineseSub').checked,
+          protect_seeding: document.getElementById('cfgProtectSeeding').checked,
+          auto_dedup_on_scan: document.getElementById('cfgAutoDedupOnScan').checked,
+          qb_enabled: document.getElementById('cfgQbEnabled').checked,
+          qb_url: document.getElementById('cfgQbUrl').value.trim(),
+          qb_container_prefix: document.getElementById('cfgQbPrefix').value.trim() || '/downloads/a',
+          qb_username: document.getElementById('cfgQbUser').value.trim(),
+          qb_password: document.getElementById('cfgQbPass').value,
+          tr_enabled: document.getElementById('cfgTrEnabled').checked,
+          tr_url: document.getElementById('cfgTrUrl').value.trim(),
+          tr_container_prefix: document.getElementById('cfgTrPrefix').value.trim() || '/downloads/a',
+          tr_username: document.getElementById('cfgTrUser').value.trim(),
+          tr_password: document.getElementById('cfgTrPass').value,
+        }
+      };
+    }
+
+    async function saveConfig() {
+      try {
+        await api('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildConfigPatch()) });
+        toast('配置已保存并立即生效');
+        closeModal('configModal');
+        if (viewMode === 'dedup') loadDuplicates();
+      } catch (e) { toast('保存失败: ' + e.message); }
+    }
+
+    async function saveAndTestDownloaders() {
+      const label = document.getElementById('dlTestResult');
+      label.textContent = '正在保存并测试连接...';
+      try {
+        await api('/api/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildConfigPatch()) });
+        const r = await api('/api/dedup/test-downloaders', { method: 'POST' });
+        const qb = r.qbittorrent || {};
+        const tr = r.transmission || {};
+        label.textContent = `qB: ${qb.ok ? '✅ ' : (qb.enabled ? '❌ ' : '')}${qb.detail}  |  TR: ${tr.ok ? '✅ ' : (tr.enabled ? '❌ ' : '')}${tr.detail}`;
+      } catch (e) {
+        label.textContent = '测试失败: ' + e.message;
+      }
+    }
+
+    // Duplicate Detection & Seed-Safe Move UI
+    async function loadDuplicates() {
+      const container = document.getElementById('dedupGroupsContainer');
+      document.getElementById('dedupSummaryTitle').textContent = '正在扫描重复影片并检测硬链接与做种状态...';
+      container.innerHTML = '<div class="empty-state">加载中...</div>';
+      try {
+        const data = await api('/api/duplicates');
+        currentDupGroups = data.groups || [];
+        const dupBadge = document.getElementById('dupBadgeCount');
+        dupBadge.textContent = data.group_count || 0;
+        dupBadge.classList.toggle('hidden', !data.group_count);
+
+        document.getElementById('dedupSummaryTitle').textContent = data.group_count
+          ? `共发现 ${data.group_count} 组重复影片（冗余 ${data.duplicate_file_count} 份，约 ${formatSize(data.reclaimable_bytes)}）`
+          : '太干净了！当前未发现重复影片';
+        document.getElementById('dedupSummarySub').textContent =
+          `目标归档目录：${data.duplicate_dir}  |  做种保护：${data.protect_seeding ? '已开启' : '已关闭'}`;
+        document.getElementById('dedupDownloaderStatus').textContent =
+          `qBittorrent: ${data.qb_connected ? '✅ ' : ''}${data.qb_message}   ·   Transmission: ${data.tr_connected ? '✅ ' : ''}${data.tr_message}`;
+        document.getElementById('btnResolveAllDup').disabled = !data.group_count;
+
+        if (!currentDupGroups.length) {
+          container.innerHTML = `<div class="empty-state">
+            <div style="font-size:16px;margin-bottom:8px;">没有检测到重复番号</div>
+            <div class="hint">若刚新增了视频，可先点右上角「扫描目录」再重新检测。</div>
+          </div>`;
+          return;
+        }
+
+        currentDupGroups.forEach(g => {
+          const validIds = new Set(g.items.map(it => it.video.id));
+          if (!dedupKeepSelection[g.group_key] || !validIds.has(dedupKeepSelection[g.group_key])) {
+            dedupKeepSelection[g.group_key] = g.recommended_keep_id;
+          }
+        });
+
+        renderDuplicateGroups();
+      } catch (e) {
+        container.innerHTML = `<div class="conn-fail" style="padding:18px;">检测失败: ${esc(e.message)}</div>`;
+      }
+    }
+
+    function renderDuplicateGroups() {
+      const container = document.getElementById('dedupGroupsContainer');
+      container.innerHTML = currentDupGroups.map(g => {
+        const keepId = dedupKeepSelection[g.group_key] || g.recommended_keep_id;
+        const rowsHtml = g.items.map(it => {
+          const v = it.video;
+          const isKeep = v.id === keepId;
+          const thumbHtml = v.has_poster
+            ? `<img src="/api/videos/${v.id}/artwork?kind=poster&v=${posterCacheVer}" loading="lazy" alt="" />`
+            : `<span>无图</span>`;
+          let seedCls = 'warn';
+          if (it.safe_to_move) seedCls = 'safe';
+          else if (it.seed_status === 'pack_torrent') seedCls = 'pack';
+
+          return `<div class="dedup-row ${isKeep ? 'is-keep' : ''}">
+            <div class="dedup-thumb">${thumbHtml}</div>
+            <div class="dedup-info">
+              <div class="dedup-title">${esc(v.filename)} <span class="hint">(${formatSize(v.file_size)})</span></div>
+              <div class="dedup-path">${esc(v.dir_path)}</div>
+              <div class="dedup-tags">
+                ${v.is_favorite ? '<span class="mini-badge" style="background:rgba(236,72,153,0.2);color:#f472b6;">♥ 收藏</span>' : ''}
+                ${v.is_uncensored_leak ? '<span class="mini-badge u">U版</span>' : ''}
+                ${(v.has_subtitle || v.has_chinese_sub_tag) ? '<span class="mini-badge c">中字</span>' : ''}
+                <span class="seed-pill ${seedCls}">${esc(it.label)}</span>
+                <span class="hint">评分 ${it.score} (${esc((it.reasons || []).join(' · '))})</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${isKeep
+                ? '<span class="dedup-keep-tag">✅ 将保留此份</span>'
+                : `<button class="sm" onclick="selectDupKeep('${esc(g.group_key)}', ${v.id})">改为保留此份</button>`}
+            </div>
+          </div>`;
+        }).join('');
+
+        return `<div class="dedup-group">
+          <div class="dedup-group-head">
+            <div>
+              <strong>${esc(g.code)}</strong>
+              ${g.part ? `<span class="mini-badge u" style="margin-left:6px;">分盘 ${esc(g.part)}</span>` : ''}
+              <span class="hint" style="margin-left:8px;">共 ${g.count} 份（将保留 1 份，其余 ${g.count - 1} 份移入「重复」）</span>
+            </div>
+            <button class="sm warn" onclick="resolveSingleGroup('${esc(g.group_key)}')">处理本组（移走其余 ${g.count - 1} 份）</button>
+          </div>
+          ${rowsHtml}
+        </div>`;
+      }).join('');
+    }
+
+    function selectDupKeep(groupKey, videoId) {
+      dedupKeepSelection[groupKey] = videoId;
+      renderDuplicateGroups();
+    }
+
+    async function resolveSingleGroup(groupKey) {
+      const forceUnsafe = document.getElementById('dedupForceUnsafe').checked;
+      if (!confirm(`确认将 ${groupKey} 除保留项外的其余重复副本移动到「重复」目录吗？`)) return;
+      toast(`正在迁移 ${groupKey} 的重复副本...`);
+      try {
+        const r = await api('/api/duplicates/resolve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            keep_overrides: dedupKeepSelection,
+            group_keys: [groupKey],
+            force_unsafe: forceUnsafe,
+          })
+        });
+        toast(r.message, 4500);
+        await refreshAll();
+        await loadDuplicates();
+      } catch (e) { toast('迁移失败: ' + e.message); }
+    }
+
+    async function resolveAllDuplicates() {
+      const forceUnsafe = document.getElementById('dedupForceUnsafe').checked;
+      const msg = forceUnsafe
+        ? `确认将全部 ${currentDupGroups.length} 组重复影片的冗余副本移动到「重复」目录（含未连下载器的独立文件）吗？`
+        : `确认将全部 ${currentDupGroups.length} 组重复影片的冗余副本移动到「重复」目录吗？（已硬链接或对接 qB/TR 的做种文件将无损迁移，其余受保护文件将自动跳过）`;
+      if (!confirm(msg)) return;
+      toast('正在批量安全归档重复影片，请稍候...');
+      try {
+        const r = await api('/api/duplicates/resolve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            keep_overrides: dedupKeepSelection,
+            group_keys: [],
+            force_unsafe: forceUnsafe,
+          })
+        });
+        toast(r.message, 5000);
+        await refreshAll();
+        await loadDuplicates();
+      } catch (e) { toast('批量清理失败: ' + e.message); }
+    }
+
+    function openConnectivityModal() { document.getElementById('connModal').classList.add('open'); runConnectivityTest(); }
+    async function runConnectivityTest() {
+      const body = document.getElementById('connBody');
+      body.innerHTML = '<div class="hint">正在检测代理出口、自定义元数据源及各字幕站点...</div>';
+      try {
+        const r = await api('/api/test-connectivity', { method: 'POST' });
+        const subs = Object.entries(r.subtitle_providers || {}).map(([k, v]) => `
+          <div class="conn-card">
+            <div><strong>${esc(v.name || k)}</strong> — <span class="${v.ok ? 'conn-ok' : 'conn-fail'}">${v.ok ? '正常' : (v.configured ? '异常' : '未配置')}</span></div>
+            <div class="hint" style="margin-top:4px;">${esc(v.detail)}</div>
+          </div>
+        `).join('');
+        body.innerHTML = `
+          <div class="conn-card">
+            <div><strong>代理节点 (${r.proxy_enabled ? esc(r.proxy_url) : '未启用'})</strong> — <span class="${r.proxy_ok ? 'conn-ok' : 'conn-fail'}">${r.proxy_ok ? '正常' : '失败'}</span></div>
+            <div class="hint" style="margin-top:4px;">${esc(r.proxy_detail)}</div>
+          </div>
+          <div class="conn-card">
+            <div><strong>自定义元数据源</strong> — <span class="${r.metadata_ok ? 'conn-ok' : 'conn-fail'}">${r.metadata_ok ? '正常' : '未配置/受阻'}</span></div>
+            <div class="hint" style="margin-top:4px;">${esc(r.metadata_detail)}</div>
+          </div>
+          ${subs}
+        `;
+      } catch (e) { body.innerHTML = `<div class="conn-fail">检测出错: ${esc(e.message)}</div>`; }
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('#configModal .tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('#configModal .tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (document.getElementById('detailModal').classList.contains('open')) closeDetailModal();
+        closeModal('subModal'); closeModal('configModal'); closeModal('connModal');
+      }
+    });
+
+    async function refreshAll() {
+      await Promise.all([loadStats(), loadFacets(), viewMode === 'dedup' ? loadDuplicates() : loadVideos()]);
+      if (viewMode === 'manage') await loadLogs();
+    }
+
+    async function bootstrapApp() {
+      try {
+        const st = await api('/api/auth/status');
+        if (st.auth_required && !st.authenticated) {
+          document.getElementById('loginOverlay').classList.add('open');
+          return;
+        }
+      } catch (_) {}
+      switchViewMode(viewMode);
+      await refreshAll();
+    }
+
+    bootstrapApp();
+    setInterval(async () => {
+      try {
+        const prevRunning = document.getElementById('jobBanner').classList.contains('active');
+        await loadStats();
+        const nowRunning = document.getElementById('jobBanner').classList.contains('active');
+        if (prevRunning || nowRunning) {
+          if (viewMode === 'manage') await loadLogs();
+          if (prevRunning && !nowRunning) { posterCacheVer++; await refreshAll(); }
+        }
+      } catch (_) {}
+    }, 3500);
+  </script>
+</body>
+</html>

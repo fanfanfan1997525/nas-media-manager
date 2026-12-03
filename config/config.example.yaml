@@ -1,0 +1,108 @@
+# NAS Media Manager - 配置文件示例
+# 首次启动时会自动生成到 /config/config.yaml，所有字段均可在 Web 界面随时修改
+
+security:
+  # 可选：设置后访问 Web 界面与 API 需输入密码（留空表示免密）
+  web_password: ""
+
+proxy:
+  enabled: false
+  http_proxy: ""
+  https_proxy: ""
+  no_proxy: "localhost,127.0.0.1,192.168.0.0/16,10.0.0.0/8"
+
+metadata_source:
+  # 本项目不内置任何第三方元数据源地址，请按需填写您自行准备的兼容站点 URL（如 https://example.com）
+  base_url: ""
+  mirror_urls: []
+  # 可选：如目标站点需要 Cookie 鉴权可在此填写
+  cookie: ""
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  request_delay: 1.5
+  timeout: 25
+  download_actor_avatars: true
+  download_extrafanart: false
+  max_extrafanart: 6
+
+subtitle:
+  enabled: true
+  providers:
+    - "subtitlecat"
+    - "opensubtitles"
+    - "subhd"
+    - "assrt"
+  prefer_simplified: true
+  convert_t2s: true
+  subtitle_suffix: ".zh.srt"
+  skip_if_exists: true
+  subtitlecat_base_url: "https://www.subtitlecat.com"
+  subtitlecat_allow_translate: true
+  # 可选：在 https://www.opensubtitles.com 免费申请 API Key
+  opensubtitles_api_key: ""
+  opensubtitles_username: ""
+  opensubtitles_password: ""
+  subhd_base_url: "https://subhd.tv"
+  subhd_cookie: ""
+  assrt_token: ""
+  timeout: 25
+
+scraper:
+  media_dirs:
+    - "/media"
+  video_extensions:
+    - ".mp4"
+    - ".mkv"
+    - ".avi"
+    - ".wmv"
+    - ".mov"
+    - ".ts"
+    - ".m2ts"
+    - ".flv"
+    - ".strm"
+  min_file_size_mb: 50
+  ignore_keywords:
+    - "trailer"
+    - "sample"
+    - "预告"
+    - "宣传"
+    - "preview"
+  ignore_dirs:
+    - "重复"
+    - "duplicates"
+  write_video_nfo: true
+  write_movie_nfo: true
+  write_poster_jpg: true
+  write_video_poster: true
+  write_fanart_jpg: true
+  write_video_fanart: true
+  poster_crop_mode: "right"   # right | center | none
+  poster_crop_ratio: 0.472
+  title_format: "{code} {title}"
+  tag_extended_edition: true
+  tag_chinese_sub: true
+  overwrite_existing_nfo: false
+  overwrite_existing_artwork: false
+  auto_scan_enabled: true
+  auto_scan_interval_minutes: 30
+  auto_scrape_on_scan: false
+  auto_subtitle_on_scan: false
+
+dedup:
+  duplicate_dir: "/media/重复"
+  prefer_extended_edition: true
+  prefer_chinese_sub: true
+  protect_seeding: true
+  auto_dedup_on_scan: false
+  # 可选：对接 qBittorrent WebUI 实现做种文件无损路径迁移
+  qb_enabled: false
+  qb_url: ""
+  qb_username: "admin"
+  qb_password: ""
+  qb_container_prefix: "/downloads"
+  # 可选：对接 Transmission RPC 实现做种文件无损路径迁移
+  tr_enabled: false
+  tr_url: ""
+  tr_username: ""
+  tr_password: ""
+  tr_container_prefix: "/downloads"
+  local_media_prefix: "/media"

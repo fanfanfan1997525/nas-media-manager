@@ -1,0 +1,13 @@
+.git
+.github
+__pycache__
+*.pyc
+*.pyo
+tests
+dist
+data
+.venv
+venv
+.pytest_cache
+*.tar
+*.db

@@ -1,0 +1,34 @@
+services:
+  nas-media-manager:
+    # 多架构镜像（支持 linux/amd64 与 linux/arm64，适用于极空间、群晖、飞牛 fnOS、威联通、Unraid 等）
+    image: ghcr.io/fanfanfan1997525/nas-media-manager:latest
+    # 如本地构建，可注释上面的 image 并启用：
+    # build: .
+
+    container_name: nas-media-manager
+    restart: unless-stopped
+    # 推荐直接复用默认 bridge 网络，避免 Compose 自动新建子网与家庭局域网网段冲突
+    network_mode: bridge
+    ports:
+      - "8765:8765"
+
+    environment:
+      - TZ=Asia/Shanghai
+      # 可选：公网反代访问时强烈建议设置 Web 登录密码（局域网使用可留空）
+      - WEB_PASSWORD=
+      # 可选：如所在网络需要 HTTP/HTTPS 代理，设为 true 并填写代理地址
+      - PROXY_ENABLED=false
+      - APP_HTTP_PROXY=
+      - APP_HTTPS_PROXY=
+      # 媒体目录与定时自动化开关（所有配置也可随时在 Web 界面修改并持久化）
+      - MEDIA_DIRS=/media
+      - AUTO_SCRAPE_ON_SCAN=false
+      - AUTO_SUBTITLE_ON_SCAN=false
+
+    volumes:
+      # 持久化配置、SQLite 数据库与播放记录
+      - ./data/config:/config
+      # 挂载你的本地媒体根目录（原地整理 NFO、海报与字幕，不移动原视频文件）
+      - ./data/media:/media
+      # 可选：若希望媒体播放器完全不扫描「重复」归档目录，可挂载同磁盘并列目录到 /duplicates
+      # - ./data/duplicates:/duplicates
