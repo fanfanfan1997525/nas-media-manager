@@ -22,13 +22,13 @@ def test_srt_and_ass_to_webvtt():
 
 
 def test_theater_endpoints_range_streaming_and_vtt(tmp_path: Path):
-    media_dir = tmp_path / "media" / "DEMO-202"
+    media_dir = tmp_path / "media" / "MVID-202"
     media_dir.mkdir(parents=True)
-    video = media_dir / "DEMO-202-U.mp4"
+    video = media_dir / "MVID-202-U.mp4"
     payload = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     video.write_bytes(payload)
 
-    sub = media_dir / "DEMO-202-U.zh.srt"
+    sub = media_dir / "MVID-202-U.zh.srt"
     sub.write_text("1\n00:00:01,000 --> 00:00:03,000\n测试中文字幕\n", encoding="utf-8")
 
     cfg_path = tmp_path / "config.yaml"
@@ -45,7 +45,7 @@ def test_theater_endpoints_range_streaming_and_vtt(tmp_path: Path):
     videos = client.get("/api/videos").json()["items"]
     assert len(videos) == 1
     vid = videos[0]["id"]
-    assert videos[0]["effective_code"] == "DEMO-202"
+    assert videos[0]["effective_code"] == "MVID-202"
     assert videos[0]["has_subtitle"] is True
 
     fav = client.post(f"/api/videos/{vid}/favorite")

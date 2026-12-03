@@ -4,8 +4,8 @@ from app.utils.code_parser import parse_jav_code
 
 
 def test_standard_hyphenated_code_with_tags():
-    parsed = parse_jav_code("/media/collection/DEMO-101/DEMO-101-U.ltx.mp4")
-    assert parsed.code == "DEMO-101"
+    parsed = parse_jav_code("/media/collection/MVID-101/MVID-101-U.ltx.mp4")
+    assert parsed.code == "MVID-101"
     assert parsed.is_uncensored_leak is True
     assert parsed.has_chinese_sub_tag is False
     assert parsed.source == "filename"
@@ -26,8 +26,8 @@ def test_numeric_prefix_and_padded_codes():
 
 
 def test_folder_fallback_when_filename_is_generic():
-    parsed = parse_jav_code("/media/collection/DEMO-101/movie_1080p.mp4")
-    assert parsed.code == "DEMO-101"
+    parsed = parse_jav_code("/media/collection/MVID-101/movie_1080p.mp4")
+    assert parsed.code == "MVID-101"
     assert parsed.source == "folder"
 
 

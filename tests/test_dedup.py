@@ -31,22 +31,22 @@ def test_duplicate_detection_scoring_and_hardlink_safe_move(tmp_path: Path):
     seeding_pool = tmp_path / "seeding_pool"
     seeding_pool.mkdir(parents=True)
 
-    dir1 = media / "src1" / "DEMO-219"
+    dir1 = media / "src1" / "MVID-219"
     dir1.mkdir(parents=True)
-    seed_orig1 = seeding_pool / "DEMO-219-C.mp4"
+    seed_orig1 = seeding_pool / "MVID-219-C.mp4"
     seed_orig1.write_bytes(b"a" * 1000)
-    v1 = dir1 / "DEMO-219-C.mp4"
+    v1 = dir1 / "MVID-219-C.mp4"
     os.link(seed_orig1, v1)
-    (dir1 / "movie.nfo").write_text("<movie><title>DEMO-219</title></movie>", encoding="utf-8")
+    (dir1 / "movie.nfo").write_text("<movie><title>MVID-219</title></movie>", encoding="utf-8")
 
-    dir2 = media / "src2" / "DEMO-219"
+    dir2 = media / "src2" / "MVID-219"
     dir2.mkdir(parents=True)
-    v2 = dir2 / "DEMO-219-UC.1080p.mp4"
+    v2 = dir2 / "MVID-219-UC.1080p.mp4"
     v2.write_bytes(b"b" * 3000)
 
-    dir3 = media / "src3" / "DEMO-219"
+    dir3 = media / "src3" / "MVID-219"
     dir3.mkdir(parents=True)
-    v3 = dir3 / "DEMO-219-U.mp4"
+    v3 = dir3 / "MVID-219-U.mp4"
     v3.write_bytes(b"c" * 2000)
 
     dir4 = media / "src1" / "OTHER-079"
@@ -77,10 +77,10 @@ def test_duplicate_detection_scoring_and_hardlink_safe_move(tmp_path: Path):
     dups = client.get("/api/duplicates").json()
     assert dups["group_count"] == 1
     group = dups["groups"][0]
-    assert group["code"] == "DEMO-219"
+    assert group["code"] == "MVID-219"
     assert group["count"] == 3
     recommended = [it for it in group["items"] if it["recommended_keep"]][0]
-    assert recommended["video"]["filename"] == "DEMO-219-UC.1080p.mp4"
+    assert recommended["video"]["filename"] == "MVID-219-UC.1080p.mp4"
 
     res_safe = client.post("/api/duplicates/resolve", json={"force_unsafe": False}).json()
     assert res_safe["moved"] == 1
@@ -89,7 +89,7 @@ def test_duplicate_detection_scoring_and_hardlink_safe_move(tmp_path: Path):
     assert not v1.exists()
     assert v2.exists()
     assert v3.exists()
-    assert (dup_dir / "src1" / "DEMO-219" / "DEMO-219-C.mp4").exists()
+    assert (dup_dir / "src1" / "MVID-219" / "MVID-219-C.mp4").exists()
 
     rescan = client.post("/api/scan").json()
     assert rescan["scanned"] == 5
@@ -97,5 +97,5 @@ def test_duplicate_detection_scoring_and_hardlink_safe_move(tmp_path: Path):
     res_force = client.post("/api/duplicates/resolve", json={"force_unsafe": True}).json()
     assert res_force["moved"] == 1
     assert not v3.exists()
-    assert (dup_dir / "src3" / "DEMO-219" / "DEMO-219-U.mp4").exists()
+    assert (dup_dir / "src3" / "MVID-219" / "MVID-219-U.mp4").exists()
     assert client.get("/api/duplicates").json()["group_count"] == 0
